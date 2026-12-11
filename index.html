@@ -93,6 +93,19 @@
   .dlg .seg{margin:0 auto 18px;flex-direction:column;max-width:100%}
   .dlg .seg button{height:48px}
 
+  .menu{display:none;width:44px;height:44px;border-radius:12px;border:2px solid #d8d3c8;background:#fff;align-items:center;justify-content:center;padding:0}
+
+  /* スマホ：ツールバーを小さくまとめる */
+  @media (max-width:600px), (max-height:500px){
+    #bar{gap:8px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top))}
+    #bar .lbl,#gTools,.spacer{display:none}
+    .menu{display:flex}
+    #gAdd{gap:6px}
+    .seg{border-radius:10px}
+    .seg button{min-width:0;font-size:15px;padding:0 9px}
+    #penGrp{gap:6px}
+  }
+
   #printArea{display:none}
   @media print{
     @page{margin:8mm}
@@ -106,7 +119,7 @@
 <body>
 
 <div id="bar">
-  <div class="grp">
+  <div class="grp" id="gAdd">
     <span class="lbl">ふせん</span>
     <button class="sw" data-c="#fff59d" style="background:#fff59d" aria-label="きいろのふせんをふやす">+</button>
     <button class="sw" data-c="#f8bbd0" style="background:#f8bbd0" aria-label="ピンクのふせんをふやす">+</button>
@@ -114,31 +127,32 @@
     <button class="sw" data-c="#c5e1a5" style="background:#c5e1a5" aria-label="みどりのふせんをふやす">+</button>
     <button class="sw" data-c="#ffcc80" style="background:#ffcc80" aria-label="オレンジのふせんをふやす">+</button>
   </div>
-  <div class="grp">
+  <button class="menu" id="bMenu" aria-label="メニュー"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 6h16M4 12h16M4 18h16" stroke="#555" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+  <div class="grp" id="gSize">
     <span class="lbl">おおきさ</span>
     <div class="seg">
       <button id="zS">ちいさい</button>
       <button id="zL" class="on">おおきい</button>
     </div>
   </div>
-  <div class="grp">
+  <div class="grp" id="gMode">
     <div class="seg">
       <button id="mText" class="on">もじ</button>
       <button id="mDraw">てがき</button>
     </div>
-    <div id="penGrp" class="grp hide">
+  </div>
+  <div id="penGrp" class="grp hide">
       <button class="pen on" data-p="#222" aria-label="くろ"><span style="background:#222"></span></button>
       <button class="pen" data-p="#e53935" aria-label="あか"><span style="background:#e53935"></span></button>
       <button class="pen" data-p="#1e63c4" aria-label="あお"><span style="background:#1e63c4"></span></button>
       <button class="pen eraser" data-p="erase" aria-label="けしゴム"><span></span></button>
-    </div>
   </div>
   <div class="spacer"></div>
-  <div class="grp">
+  <div class="grp" id="gTools">
     <button class="btn" id="bPrint">いんさつ</button>
     <button class="btn" id="bSave">ほぞん</button>
     <button class="btn" id="bClear">ぜんぶけす</button>
-    <button class="btn" id="bOpt">せってい</button>
+    <button class="btn" id="bOpt">もじ</button>
   </div>
 </div>
 
@@ -151,8 +165,18 @@
   <div class="row"><button class="btn" id="cNo">やめる</button><button class="btn pri" id="cYes">けす</button></div>
 </div></div>
 
+<div class="ov" id="ovMenu"><div class="dlg">
+  <div class="col">
+    <button class="btn" data-go="bPrint">いんさつ</button>
+    <button class="btn" data-go="bSave">ほぞん</button>
+    <button class="btn" data-go="bClear">ぜんぶけす</button>
+    <button class="btn" data-go="bOpt">もじ</button>
+    <button class="btn" id="mnClose">とじる</button>
+  </div>
+</div></div>
+
 <div class="ov" id="ovOpt"><div class="dlg">
-  <p>せってい</p>
+  <p>もじ</p>
   <div class="sub">もじが はいりきらないとき</div>
   <div class="seg">
     <button id="oLimit" class="on">それいじょう かけない</button>
@@ -464,6 +488,15 @@
     img.src = compose().toDataURL('image/png');
     pa.appendChild(img);
   });
+
+  /* ---------- メニュー（スマホ） ---------- */
+  const ovM = document.getElementById('ovMenu');
+  document.getElementById('bMenu').addEventListener('click', () => ovM.classList.add('show'));
+  document.getElementById('mnClose').addEventListener('click', () => ovM.classList.remove('show'));
+  ovM.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
+    ovM.classList.remove('show');
+    document.getElementById(b.dataset.go).click();
+  }));
 
   /* ---------- せってい ---------- */
   const ovO = document.getElementById('ovOpt');
