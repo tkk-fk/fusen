@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>ふせん</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  body{
+    font-family:"Zen Maru Gothic","BIZ UDPGothic",sans-serif;
+    background:#f3f1ec;color:#333;
+    height:100vh;height:100dvh;
+    display:flex;flex-direction:column;
+    -webkit-user-select:none;user-select:none;
+    -webkit-tap-highlight-color:transparent;
+  }
+  button{font-family:inherit;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}
+
+  /* ツールバー */
+  #bar{
+    flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;
+    padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));
+    background:#fff;border-bottom:1px solid #e2ded5;z-index:10000;
+  }
+  .grp{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .lbl{font-size:14px;color:#777;margin-right:2px;font-weight:700}
+  .sw{
+    width:44px;height:44px;border-radius:10px;border:2px solid rgba(0,0,0,.12);
+    display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;color:rgba(0,0,0,.45);
+  }
+  .sw:active{transform:scale(.94)}
+  .seg{display:flex;border:2px solid #d8d3c8;border-radius:12px;overflow:hidden}
+  .seg button{
+    min-width:72px;height:44px;border:none;background:#fff;font-size:17px;font-weight:700;color:#666;padding:0 12px;
+  }
+  .seg button.on{background:#4a6fa5;color:#fff}
+  .pen{width:44px;height:44px;border-radius:50%;border:3px solid transparent;background:#fff;display:flex;align-items:center;justify-content:center}
+  .pen span{display:block;width:22px;height:22px;border-radius:50%}
+  .pen.on{border-color:#4a6fa5}
+  .pen.eraser span{width:26px;height:16px;border-radius:4px;background:#fff;border:2px solid #999}
+  #penGrp.hide{display:none}
+  .spacer{flex:1}
+  .btn{
+    height:44px;padding:0 16px;border-radius:12px;border:2px solid #d8d3c8;background:#fff;
+    font-size:16px;font-weight:700;color:#555;
+  }
+  .btn:active{background:#f0ede6}
+
+  /* ボード */
+  #board{flex:1;position:relative;overflow:hidden;touch-action:none;
+    background-color:#f3f1ec;
+    background-image:radial-gradient(#d9d4c9 1.2px,transparent 1.2px);background-size:24px 24px;}
+
+  .note{
+    position:absolute;border-radius:4px;
+    box-shadow:0 2px 4px rgba(0,0,0,.12),0 6px 14px rgba(0,0,0,.08);
+    display:flex;flex-direction:column;
+  }
+  .note.lift{box-shadow:0 6px 10px rgba(0,0,0,.16),0 14px 28px rgba(0,0,0,.14)}
+  .nhead{
+    flex:none;display:flex;align-items:center;justify-content:flex-end;
+    background:rgba(0,0,0,.06);cursor:grab;touch-action:none;position:relative;
+  }
+  .nhead::before{
+    content:"";position:absolute;left:50%;top:50%;width:36%;height:6px;margin-top:-3px;transform:translateX(-50%);
+    border-top:2px solid rgba(0,0,0,.2);border-bottom:2px solid rgba(0,0,0,.2);
+  }
+  .ndel{height:100%;aspect-ratio:1;border:none;background:transparent;font-size:24px;color:rgba(0,0,0,.4);line-height:1}
+  .nbody{flex:1;position:relative}
+  .nbody textarea{
+    position:absolute;inset:0;width:100%;height:100%;border:none;background:transparent;resize:none;outline:none;
+    font-family:inherit;line-height:1.4;color:#222;font-weight:500;
+    -webkit-user-select:text;user-select:text;touch-action:manipulation;overflow:hidden;
+  }
+  .nbody canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;touch-action:none}
+  body.draw .nbody canvas{pointer-events:auto}
+  body.draw .nbody textarea{pointer-events:none}
+  body.draw .nbody textarea::placeholder{color:transparent}
+
+  /* ダイアログ */
+  .ov{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:20000}
+  .ov.show{display:flex}
+  .dlg{background:#fff;border-radius:16px;padding:22px;min-width:260px;max-width:90vw;text-align:center}
+  .dlg p{font-size:19px;font-weight:700;margin-bottom:18px}
+  .dlg .col{display:flex;flex-direction:column;gap:10px}
+  .dlg .row{display:flex;gap:10px;justify-content:center}
+  .dlg .btn{min-width:110px;height:48px}
+  .dlg .btn.pri{background:#4a6fa5;border-color:#4a6fa5;color:#fff}
+  .dlg .sub{font-size:15px;color:#777;font-weight:700;margin-bottom:8px}
+  .dlg .seg{margin:0 auto 18px;flex-direction:column;max-width:100%}
+  .dlg .seg button{height:48px}
+
+  #printArea{display:none}
+  @media print{
+    @page{margin:8mm}
+    body{background:#fff;height:auto;display:block;overflow:visible}
+    #bar,#board,.ov{display:none!important}
+    #printArea{display:block}
+    #printArea img{display:block;max-width:100%;max-height:185mm;margin:0 auto}
+  }
+</style>
+</head>
+<body>
+
+<div id="bar">
+  <div class="grp">
+    <span class="lbl">ふせん</span>
+    <button class="sw" data-c="#fff59d" style="background:#fff59d" aria-label="きいろのふせんをふやす">+</button>
+    <button class="sw" data-c="#f8bbd0" style="background:#f8bbd0" aria-label="ピンクのふせんをふやす">+</button>
+    <button class="sw" data-c="#b3e5fc" style="background:#b3e5fc" aria-label="みずいろのふせんをふやす">+</button>
+    <button class="sw" data-c="#c5e1a5" style="background:#c5e1a5" aria-label="みどりのふせんをふやす">+</button>
+    <button class="sw" data-c="#ffcc80" style="background:#ffcc80" aria-label="オレンジのふせんをふやす">+</button>
+  </div>
+  <div class="grp">
+    <span class="lbl">おおきさ</span>
+    <div class="seg">
+      <button id="zS">ちいさい</button>
+      <button id="zL" class="on">おおきい</button>
+    </div>
+  </div>
+  <div class="grp">
+    <div class="seg">
+      <button id="mText" class="on">もじ</button>
+      <button id="mDraw">てがき</button>
+    </div>
+    <div id="penGrp" class="grp hide">
+      <button class="pen on" data-p="#222" aria-label="くろ"><span style="background:#222"></span></button>
+      <button class="pen" data-p="#e53935" aria-label="あか"><span style="background:#e53935"></span></button>
+      <button class="pen" data-p="#1e63c4" aria-label="あお"><span style="background:#1e63c4"></span></button>
+      <button class="pen eraser" data-p="erase" aria-label="けしゴム"><span></span></button>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <div class="grp">
+    <button class="btn" id="bPrint">いんさつ</button>
+    <button class="btn" id="bSave">ほぞん</button>
+    <button class="btn" id="bClear">ぜんぶけす</button>
+    <button class="btn" id="bOpt">せってい</button>
+  </div>
+</div>
+
+<div id="board"></div>
+<div id="printArea"></div>
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+
+<div class="ov" id="ovConfirm"><div class="dlg">
+  <p id="cMsg"></p>
+  <div class="row"><button class="btn" id="cNo">やめる</button><button class="btn pri" id="cYes">けす</button></div>
+</div></div>
+
+<div class="ov" id="ovOpt"><div class="dlg">
+  <p>せってい</p>
+  <div class="sub">もじが はいりきらないとき</div>
+  <div class="seg">
+    <button id="oLimit" class="on">それいじょう かけない</button>
+    <button id="oShrink">もじを ちいさくする</button>
+  </div>
+  <div class="row"><button class="btn" id="oClose">とじる</button></div>
+</div></div>
+
+<div class="ov" id="ovSave"><div class="dlg">
+  <p>ほぞん</p>
+  <div class="col">
+    <button class="btn pri" id="sPng">画像でほぞん</button>
+    <button class="btn" id="sJson">つづきをほぞん（ファイル）</button>
+    <button class="btn" id="sOpen">ファイルをひらく</button>
+    <button class="btn" id="sClose">とじる</button>
+  </div>
+</div></div>
+
+<script>
+(() => {
+  'use strict';
+  const SIZES = { L: { w: 220, h: 220, head: 40, font: 22, px: 10, py: 8 }, S: { w: 220, h: 110, head: 32, font: 20, px: 10, py: 6 } };
+  const LH = 1.4, MINFS = 10;
+  let curSize = 'L';
+  const RES = Math.min(4, (window.devicePixelRatio || 1) * 1.5);
+  const KEY = 'tkk-fusen-v1';
+  const board = document.getElementById('board');
+  let notes = [];        // {id,x,y,color,el,ta,cv,ctx}
+  let zTop = 1, nextId = 1, mode = 'text', pen = '#222';
+  const OKEY = 'tkk-fusen-opt';
+  let overflow = 'limit';   // 'limit' | 'shrink'
+  try { if (localStorage.getItem(OKEY) === 'shrink') overflow = 'shrink'; } catch (e) {}
+  const FONTFAM = '"Zen Maru Gothic","BIZ UDPGothic",sans-serif';
+
+  /* ---------- 付箋 ---------- */
+  function makeNote(d) {
+    const el = document.createElement('div');
+    el.className = 'note';
+    el.style.background = d.color;
+    const sz = SIZES[d.size] ? d.size : 'L', S = SIZES[sz];
+    el.style.width = S.w + 'px'; el.style.height = S.h + 'px';
+    el.innerHTML = '<div class="nhead"><button class="ndel" aria-label="このふせんをけす">×</button></div>' +
+                   '<div class="nbody"><textarea spellcheck="false" placeholder="アイディア"></textarea><canvas></canvas></div>';
+    const ta = el.querySelector('textarea');
+    const cv = el.querySelector('canvas');
+    el.querySelector('.nhead').style.height = S.head + 'px';
+    ta.style.padding = S.py + 'px ' + S.px + 'px';
+    cv.width = Math.round(S.w * RES);
+    const bodyH = S.h - S.head;
+    cv.height = Math.round(bodyH * RES);
+    const ctx = cv.getContext('2d');
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ta.value = d.text || '';
+    const n = { id: d.id || nextId++, x: d.x, y: d.y, vx: d.x, vy: d.y, color: d.color, size: sz, w: S.w, h: S.h,
+               fs: Math.max(MINFS, Math.min(S.font, +d.fs || S.font)), el, ta, cv, ctx, good: ta.value };
+    ta.style.fontSize = n.fs + 'px';
+    nextId = Math.max(nextId, n.id + 1);
+    el.style.zIndex = zTop++;
+    board.appendChild(el);
+    place(n);
+    if (d.ink) {
+      const img = new Image();
+      img.onload = () => ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      img.src = d.ink;
+    }
+    bind(n);
+    notes.push(n);
+    return n;
+  }
+
+  function place(n) {
+    const bw = board.clientWidth, bh = board.clientHeight;
+    n.vx = Math.max(0, Math.min(n.x, Math.max(0, bw - n.w)));
+    n.vy = Math.max(0, Math.min(n.y, Math.max(0, bh - n.h)));
+    n.el.style.left = n.vx + 'px';
+    n.el.style.top = n.vy + 'px';
+  }
+
+  function front(n) { n.el.style.zIndex = zTop++; }
+
+  function addNote(color, focus = true) {
+    const bw = board.clientWidth, bh = board.clientHeight;
+    const Z = SIZES[curSize], k = notes.length % 8;
+    const x = (bw - Z.w) / 2 - 84 + k * 24;
+    const y = (bh - Z.h) / 2 - 84 + k * 24;
+    const n = makeNote({ x, y, color, size: curSize });
+    if (focus && mode === 'text') setTimeout(() => n.ta.focus({ preventScroll: true }), 30);
+    save();
+  }
+
+  function removeNote(n) {
+    n.el.remove();
+    notes = notes.filter(m => m !== n);
+    save();
+  }
+
+  /* ---------- 操作 ---------- */
+  let drag = null, stroke = null;
+
+  function bind(n) {
+    const head = n.el.querySelector('.nhead');
+    const del = n.el.querySelector('.ndel');
+
+    n.el.addEventListener('pointerdown', () => front(n));
+
+    head.addEventListener('pointerdown', e => {
+      if (e.target === del) return;
+      e.preventDefault();
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      drag = { n, id: e.pointerId, dx: e.clientX - n.vx, dy: e.clientY - n.vy };
+      n.el.classList.add('lift');
+    });
+
+    del.addEventListener('click', () => {
+      const empty = !n.ta.value.trim() && !hasInk(n);
+      if (empty) return removeNote(n);
+      ask('このふせんを けしますか？', () => removeNote(n));
+    });
+
+    let composing = false;
+    n.ta.addEventListener('compositionstart', () => { composing = true; });
+    n.ta.addEventListener('compositionend', () => { composing = false; fit(n); save(); });
+    n.ta.addEventListener('input', () => { if (!composing) { fit(n); save(); } });
+
+    n.cv.addEventListener('pointerdown', e => {
+      if (mode !== 'draw') return;
+      e.preventDefault();
+      const p = pt(n, e);
+      stroke = { n, id: e.pointerId, last: p };
+      const c = n.ctx;
+      c.globalCompositeOperation = pen === 'erase' ? 'destination-out' : 'source-over';
+      c.strokeStyle = c.fillStyle = pen === 'erase' ? '#000' : pen;
+      c.lineWidth = (pen === 'erase' ? 26 : 4.5) * RES;
+      c.beginPath(); c.arc(p.x, p.y, c.lineWidth / 2, 0, Math.PI * 2); c.fill();
+    });
+  }
+
+  function pt(n, e) {
+    const r = n.cv.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width * n.cv.width, y: (e.clientY - r.top) / r.height * n.cv.height };
+  }
+
+  window.addEventListener('pointermove', e => {
+    if (drag && e.pointerId === drag.id) {
+      const n = drag.n;
+      n.x = e.clientX - drag.dx; n.y = e.clientY - drag.dy;
+      place(n);
+      n.x = n.vx; n.y = n.vy;   // 動かした位置を新しい場所として覚える
+    } else if (stroke && e.pointerId === stroke.id) {
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      const c = stroke.n.ctx;
+      for (const ev of (evs.length ? evs : [e])) {
+        const p = pt(stroke.n, ev);
+        c.beginPath(); c.moveTo(stroke.last.x, stroke.last.y); c.lineTo(p.x, p.y); c.stroke();
+        stroke.last = p;
+      }
+    }
+  }, { passive: true });
+
+  function endPointer(e) {
+    if (drag && e.pointerId === drag.id) { drag.n.el.classList.remove('lift'); drag = null; save(); }
+    if (stroke && e.pointerId === stroke.id) { stroke = null; save(); }
+  }
+  window.addEventListener('pointerup', endPointer);
+  window.addEventListener('pointercancel', endPointer);
+
+  // ボードの何もない所をタップ → キーボードを閉じる
+  board.addEventListener('pointerdown', e => {
+    if (e.target === board && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  });
+
+  /* ---------- 文字のはみ出し ---------- */
+  const over = n => n.ta.scrollHeight > n.ta.clientHeight + 1;
+  function setFs(n, fs) { n.fs = fs; n.ta.style.fontSize = fs + 'px'; }
+  function fit(n) {
+    const base = SIZES[n.size].font;
+    if (overflow === 'shrink') {
+      // いちばん大きく入る文字サイズにする
+      let fs = base;
+      setFs(n, fs);
+      while (over(n) && fs > MINFS) setFs(n, --fs);
+    } else if (n.fs < base) {
+      // ちいさくなっている付箋は、文字を消したら大きさをもどす
+      let fs = n.fs;
+      while (fs < base) { setFs(n, fs + 1); if (over(n)) { setFs(n, fs); break; } fs++; }
+    }
+    if (over(n)) {
+      // 入りきらない入力はとりけす
+      const pos = Math.max(0, n.ta.selectionStart - (n.ta.value.length - n.good.length));
+      n.ta.value = n.good;
+      try { n.ta.setSelectionRange(pos, pos); } catch (e) {}
+      if (overflow === 'shrink') fit(n);
+    } else {
+      n.good = n.ta.value;
+    }
+  }
+
+  function hasInk(n) {
+    const d = n.ctx.getImageData(0, 0, n.cv.width, n.cv.height).data;
+    for (let i = 3; i < d.length; i += 16) if (d[i]) return true;
+    return false;
+  }
+
+  /* ---------- ツールバー ---------- */
+  document.querySelectorAll('.sw').forEach(b => b.addEventListener('click', () => addNote(b.dataset.c)));
+
+  const mText = document.getElementById('mText'), mDraw = document.getElementById('mDraw');
+  const penGrp = document.getElementById('penGrp');
+  function setMode(m) {
+    mode = m;
+    mText.classList.toggle('on', m === 'text');
+    mDraw.classList.toggle('on', m === 'draw');
+    penGrp.classList.toggle('hide', m !== 'draw');
+    document.body.classList.toggle('draw', m === 'draw');
+    if (m === 'draw' && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+  const zS = document.getElementById('zS'), zL = document.getElementById('zL');
+  function setSize(z) { curSize = z; zS.classList.toggle('on', z === 'S'); zL.classList.toggle('on', z === 'L'); }
+  zS.addEventListener('click', () => setSize('S'));
+  zL.addEventListener('click', () => setSize('L'));
+  mText.addEventListener('click', () => setMode('text'));
+  mDraw.addEventListener('click', () => setMode('draw'));
+  document.querySelectorAll('.pen').forEach(b => b.addEventListener('click', () => {
+    pen = b.dataset.p;
+    document.querySelectorAll('.pen').forEach(x => x.classList.toggle('on', x === b));
+  }));
+
+  /* ---------- 確認ダイアログ ---------- */
+  const ovC = document.getElementById('ovConfirm');
+  let onYes = null;
+  function ask(msg, fn) { document.getElementById('cMsg').textContent = msg; onYes = fn; ovC.classList.add('show'); }
+  document.getElementById('cNo').addEventListener('click', () => { ovC.classList.remove('show'); onYes = null; });
+  document.getElementById('cYes').addEventListener('click', () => { ovC.classList.remove('show'); const f = onYes; onYes = null; if (f) f(); });
+
+  document.getElementById('bClear').addEventListener('click', () => {
+    if (!notes.length) return;
+    ask('ふせんを ぜんぶ けしますか？', () => { notes.slice().forEach(n => n.el.remove()); notes = []; save(); });
+  });
+
+  /* ---------- 画像を作る ---------- */
+  function wrapLines(ctx, text, maxW) {
+    const out = [];
+    for (const para of text.split('\n')) {
+      let line = '';
+      for (const ch of Array.from(para)) {
+        if (line && ctx.measureText(line + ch).width > maxW) { out.push(line); line = ch; }
+        else line += ch;
+      }
+      out.push(line);
+    }
+    return out;
+  }
+
+  function sorted() { return notes.slice().sort((a, b) => (+a.el.style.zIndex) - (+b.el.style.zIndex)); }
+
+  function compose() {
+    const S = 2;
+    const bw = board.clientWidth, bh = board.clientHeight;
+    // 付箋がある範囲だけを切り出す（余白つき）
+    let x0 = 0, y0 = 0, x1 = bw, y1 = bh;
+    if (notes.length) {
+      x0 = Math.min(...notes.map(n => n.vx)) - 24; y0 = Math.min(...notes.map(n => n.vy)) - 24;
+      x1 = Math.max(...notes.map(n => n.vx + n.w)) + 24; y1 = Math.max(...notes.map(n => n.vy + n.h)) + 24;
+    }
+    const W = x1 - x0, H = y1 - y0;
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(W * S); cv.height = Math.round(H * S);
+    const c = cv.getContext('2d');
+    c.scale(S, S);
+    c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+    for (const n of sorted()) {
+      const x = n.vx - x0, y = n.vy - y0, Z = SIZES[n.size], NOTE = Z.w, NH = Z.h, HEAD = Z.head, FONT = n.fs, PADX = Z.px, PADY = Z.py;
+      c.save();
+      c.shadowColor = 'rgba(0,0,0,.15)'; c.shadowBlur = 6; c.shadowOffsetY = 2;
+      c.fillStyle = n.color; c.fillRect(x, y, NOTE, NH);
+      c.restore();
+      c.fillStyle = 'rgba(0,0,0,.06)'; c.fillRect(x, y, NOTE, HEAD);
+      c.save();
+      c.beginPath(); c.rect(x, y + HEAD, NOTE, NH - HEAD); c.clip();
+      c.font = `500 ${FONT}px ${FONTFAM}`;
+      c.fillStyle = '#222'; c.textBaseline = 'middle';
+      const lines = wrapLines(c, n.ta.value, NOTE - PADX * 2);
+      lines.forEach((ln, i) => c.fillText(ln, x + PADX, y + HEAD + PADY + FONT * LH * (i + 0.5)));
+      c.drawImage(n.cv, x, y + HEAD, NOTE, NH - HEAD);
+      c.restore();
+    }
+    return cv;
+  }
+
+  function stamp() {
+    const d = new Date(), p = v => String(v).padStart(2, '0');
+    return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+  }
+
+  function download(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+
+  /* ---------- いんさつ ---------- */
+  document.getElementById('bPrint').addEventListener('click', async () => {
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const pa = document.getElementById('printArea');
+    pa.innerHTML = '';
+    const img = new Image();
+    img.onload = () => setTimeout(() => window.print(), 50);
+    img.src = compose().toDataURL('image/png');
+    pa.appendChild(img);
+  });
+
+  /* ---------- せってい ---------- */
+  const ovO = document.getElementById('ovOpt');
+  const oLimit = document.getElementById('oLimit'), oShrink = document.getElementById('oShrink');
+  function showOpt() { oLimit.classList.toggle('on', overflow === 'limit'); oShrink.classList.toggle('on', overflow === 'shrink'); }
+  function setOverflow(v) {
+    overflow = v; showOpt();
+    try { localStorage.setItem(OKEY, v); } catch (e) {}
+    notes.forEach(fit); save();
+  }
+  document.getElementById('bOpt').addEventListener('click', () => { showOpt(); ovO.classList.add('show'); });
+  document.getElementById('oClose').addEventListener('click', () => ovO.classList.remove('show'));
+  oLimit.addEventListener('click', () => setOverflow('limit'));
+  oShrink.addEventListener('click', () => setOverflow('shrink'));
+
+  /* ---------- ほぞん ---------- */
+  const ovS = document.getElementById('ovSave');
+  document.getElementById('bSave').addEventListener('click', () => ovS.classList.add('show'));
+  document.getElementById('sClose').addEventListener('click', () => ovS.classList.remove('show'));
+  document.getElementById('sPng').addEventListener('click', async () => {
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    compose().toBlob(b => download(b, `ふせん_${stamp()}.png`), 'image/png');
+    ovS.classList.remove('show');
+  });
+  document.getElementById('sJson').addEventListener('click', () => {
+    download(new Blob([JSON.stringify(serialize())], { type: 'application/json' }), `ふせん_${stamp()}.json`);
+    ovS.classList.remove('show');
+  });
+  const fileIn = document.getElementById('fileIn');
+  document.getElementById('sOpen').addEventListener('click', () => fileIn.click());
+  fileIn.addEventListener('change', () => {
+    const f = fileIn.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try { load(JSON.parse(r.result)); save(); ovS.classList.remove('show'); }
+      catch (e) { alert('このファイルは ひらけませんでした'); }
+      fileIn.value = '';
+    };
+    r.readAsText(f);
+  });
+
+  function serialize() {
+    return { app: 'tkk-fusen', v: 1, notes: sorted().map(n => ({
+      id: n.id, x: Math.round(n.x), y: Math.round(n.y), size: n.size, fs: n.fs, color: n.color, text: n.ta.value,
+      ink: hasInk(n) ? n.cv.toDataURL('image/png') : null
+    })) };
+  }
+
+  function load(data) {
+    if (!data || !Array.isArray(data.notes)) throw new Error('bad');
+    notes.forEach(n => n.el.remove()); notes = [];
+    data.notes.forEach(d => makeNote({
+      id: +d.id || 0, x: +d.x || 0, y: +d.y || 0, size: d.size === 'S' ? 'S' : 'L', fs: +d.fs || 0,
+      color: typeof d.color === 'string' && /^#[0-9a-f]{6}$/i.test(d.color) ? d.color : '#fff59d',
+      text: String(d.text || ''), ink: typeof d.ink === 'string' && d.ink.startsWith('data:image/png') ? d.ink : null
+    }));
+  }
+
+  // 自動でブラウザに保存（次に開いたとき続きから）
+  let tSave = 0;
+  function save() {
+    clearTimeout(tSave);
+    tSave = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(serialize())); } catch (e) {} }, 400);
+  }
+
+  window.addEventListener('resize', () => notes.forEach(place));
+
+  // 起動
+  // 初めて開いたときだけ付箋を1枚出す（ぜんぶけした後はそのまま）
+  let saved = null;
+  try { saved = localStorage.getItem(KEY); } catch (e) {}
+  if (saved) { try { load(JSON.parse(saved)); } catch (e) {} }
+  else requestAnimationFrame(() => addNote('#fff59d', false));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { notes.forEach(n => { n.good = n.ta.value; }); if (overflow === 'shrink') notes.forEach(fit); });
+})();
+</script>
+</body>
+</html>
